@@ -1,12 +1,9 @@
 # Standaard Python bibliotheek
 import glob
-
-# Te Installeren
 import astropy.io.fits as pf
 import numpy as np
 from scipy import interpolate
 import matplotlib.pyplot as plt
-
 from astropy import constants as const
 
 
@@ -14,15 +11,21 @@ sternaam = 'SS_Lep' # Vul hier de naam van de ster in
 
 # Maak een lijst van alle spectra. Data is in FITS format
 datalist = glob.glob("%s/*.fits" %sternaam)
-datalist.sort()
-print(datalist)
 
 
 # Inlezen van de spectrale lijnen. De goflengte is in rust en in lucht (niet vacuum)
 inputfile = "LijnLijst.txt" #sternaam
 lines,weights = np.loadtxt(inputfile,usecols=(0,1),unpack=True)
-lines_round = [np.round(i, 2) for i in lines]
-weight_db = dict(zip(lines_round, weights))
+
+
+def sort_op_basis_van_andere_lijst(key_list, te_sorteren):
+    tuples = [(key_list[i], te_sorteren[i]) for i in range(len(key_list))]
+    sorted_tuples = sorted(
+        tuples, 
+        key=lambda x: x[0]
+    )
+    l = [i[0] for i in sorted_tuples]
+    return l
 
 # Neem een willekeurig spectrum als voorbeeld
 # Spec = intensiteit
@@ -50,27 +53,59 @@ def golflengte_grid(spec, header):
     return wavelengths, JD, unitx
 
 
+
 wavelengths, JD, unitx = golflengte_grid(spec, header)
 
-aangepaste_spec = []
-aangepaste_wl = []
-for x in np.nditer(wavelengths):
-    wl = np.round(np.float64(x), 2)
-    try:
-        weight = weight_db[wl]
-        aangepaste_spec.append(wl*weight)
-        aangepaste_wl.append(wl)
 
-    except:
-        pass
+def find_nearest(array, value):
+    array = np.asarray(array)
+    idx = (np.abs(array-value)).argmin()
+    return idx
+
+def shift_lines(lines, shift):
+    return [i + shift for i in lines]
+
+def compute_score(lines, wavelengths, spec):
+    cost = 0
+    for line in lines:
+        nearest_idx = find_nearest(wavelengths, line)
+        val = spec[nearest_idx]
+        cost+= val**2
+
+    return cost
+
+
+def run(min_shift, max_shift, step, lines, wavelengths, spec, live_plot=True):
+    costs = []
+    shifts = []
+    shift = min_shift
+
+    while shift <= max_shift:
+        geshifte_lines = shift_lines(lines, shift)
+        score = compute_score(geshifte_lines, wavelengths, spec)
+
+        shifts.append(shift)
+        costs.append(score)
+
+        shift += step
+
+    return costs, shifts
+
+te_shiften_lines = sort_op_basis_van_andere_lijst(weights, lines)[:100]
+
+costs, shifts = run(min_shift=0, max_shift=max(wavelengths) - max(lines), step=10, lines=te_shiften_lines, wavelengths=wavelengths, spec=spec)
+shifts_sorted = sort_op_basis_van_andere_lijst(costs, te_shiften_lines)
+print(shifts_sorted[0])
 
 
 
-fig, ax = plt.subplots(3,1)
+## PLOTTING
+fig, ax = plt.subplots(2,1)
 
 ax[0].plot(wavelengths, spec)
-ax[1].plot(lines, weights)
-ax[2].plot(aangepaste_wl, aangepaste_spec)
+ax[0].vlines(te_shiften_lines, ymin=0, ymax=4500, color='red')
+ax[0].vlines([i + min(shifts_sorted) for i in te_shiften_lines], ymin=0, ymax=4500, color='black')
+
 
 
 plt.show()
