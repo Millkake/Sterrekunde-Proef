@@ -11,7 +11,9 @@ from astropy import constants as const
 
 
 FILE_PATH = r'SS_Lep\00511825_HRF_OBJ_ext_CosmicsRemoved_log_merged_cf.fits'
-
+LIJN_LIJST = r'LijnLijst.txt'
+lijn_lijst = np.loadtxt(LIJN_LIJST)
+print(lijn_lijst[:,])
 
 
 
